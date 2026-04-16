@@ -245,23 +245,33 @@
 
     <Teleport to="body">
       <transition name="fade-scale">
-        <div v-if="showModal" class="modal-overlay d-flex align-items-center justify-content-center" @click.self="closeModal">
+        <div v-if="showModal" class="modal-overlay d-flex align-items-center justify-content-center" @mousedown.self="closeModal">
           <div class="bg-white rounded-4 shadow-lg modal-content-custom d-flex flex-column overflow-hidden">
             <div class="p-4 border-bottom border-slate-100 d-flex justify-content-between align-items-center bg-slate-50">
               <h5 class="mb-0 fw-bolder text-slate-800">{{ modalMode === 'add' ? 'Thêm Dữ Liệu' : 'Cập Nhật' }}</h5>
               <button @click="closeModal" class="btn-close shadow-none"></button>
             </div>
             <div class="p-4 custom-scrollbar overflow-y-auto">
-              <form @submit.prevent="saveData">
-                <div class="mb-3" v-for="col in currentSchema" :key="col.key">
-                  <label class="form-label small fw-semibold text-slate-500 mb-1">{{ col.label }}</label>
-                  <select v-if="col.options" v-model="formData[col.key]" class="form-select shadow-none border-slate-200 bg-white fw-medium text-slate-800 rounded-3 focus-ring-peel" required>
-                    <option v-for="opt in col.options" :key="opt" :value="opt">{{ opt }}</option>
-                  </select>
-                  <input v-else-if="col.type === 'money' || col.type === 'number' || col.type === 'percent'" v-model.number="formData[col.key]" type="number" class="form-control shadow-none border-slate-200 bg-white fw-bold text-slate-800 rounded-3 focus-ring-peel" required>
-                  <input v-else-if="col.type === 'datetime'" v-model="formData[col.key]" type="datetime-local" class="form-control shadow-none border-slate-200 bg-white fw-medium text-slate-800 rounded-3 focus-ring-peel" required>
-                  <input v-else v-model="formData[col.key]" type="text" class="form-control shadow-none border-slate-200 bg-white fw-medium text-slate-800 rounded-3 focus-ring-peel" required :disabled="col.key === 'id' && modalMode === 'edit'">
-                </div>
+              <form @submit.prevent="saveData"> 
+                
+                <template v-for="col in currentSchema" :key="col.key">
+                  <div class="mb-3" v-if="!(modalMode === 'add' && col.hideInFormAdd) && !(modalMode === 'edit' && col.hideInFormEdit)">
+                    
+                    <label class="form-label small fw-semibold text-slate-500 mb-1">{{ col.label }}</label>
+                    
+                    <select v-if="col.options" v-model="formData[col.key]" class="form-select shadow-none border-slate-200 bg-white fw-medium text-slate-800 rounded-3 focus-ring-peel" required>
+                      <option v-for="opt in col.options" :key="opt" :value="opt">{{ opt }}</option>
+                    </select>
+                    
+                    <input v-else-if="col.key === 'id' && modalMode === 'edit' && col.readonlyInEdit" v-model="formData[col.key]" type="text" class="form-control shadow-none border-slate-200 bg-slate-100 fw-medium text-slate-500 rounded-3" disabled>
+
+                    <input v-else-if="col.type === 'money' || col.type === 'number' || col.type === 'percent'" v-model.number="formData[col.key]" type="number" class="form-control shadow-none border-slate-200 bg-white fw-bold text-slate-800 rounded-3 focus-ring-peel" required>
+                    <input v-else-if="col.type === 'datetime'" v-model="formData[col.key]" type="datetime-local" class="form-control shadow-none border-slate-200 bg-white fw-medium text-slate-800 rounded-3 focus-ring-peel" required>
+                    <input v-else v-model="formData[col.key]" type="text" class="form-control shadow-none border-slate-200 bg-white fw-medium text-slate-800 rounded-3 focus-ring-peel" required>
+                  
+                  </div>
+                </template>
+
                 <div class="d-flex justify-content-end gap-2 pt-3 mt-4 border-top border-slate-100">
                   <button type="button" @click="closeModal" class="btn btn-white border border-slate-200 px-4 py-2 rounded-pill fw-semibold text-slate-600 hover-bg-slate">Hủy</button>
                   <button type="submit" class="btn btn-dark-peel px-4 py-2 rounded-pill fw-bold shadow-peel hover-lift">Lưu Thông Tin</button>
@@ -277,23 +287,52 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
+import { ref, computed, reactive, onMounted, onUnmounted,watch } from 'vue'
+import axios from 'axios'
 
-const activeTab = ref('pos') 
+// ==========================================
+// 1. BIẾN TRẠNG THÁI CHUNG
+// ==========================================
+const activeTab = ref(localStorage.getItem('savedTab') || 'dashboard')
+
+watch(activeTab, (newValue) => {
+  localStorage.setItem('savedTab', newValue)
+})
 const searchQuery = ref('')
 const currentTime = ref('')
+const posSearch = ref('')
+const cart = ref<any[]>([]) 
+const showModal = ref(false)
+const modalMode = ref<'add' | 'edit'>('add')
+const formData = ref<Record<string, any>>({})
 
-onMounted(() => {
-  const updateClock = () => {
-    const now = new Date()
-    const p = (n: number) => n.toString().padStart(2, '0')
-    currentTime.value = `${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())} - ${p(now.getDate())}/${p(now.getMonth()+1)}/${now.getFullYear()}`
+// ==========================================
+// 2. LOGIC API KHÁCH HÀNG (REAL DATA)
+// ==========================================
+const realCustomers = ref([])
+
+const fetchCustomers = async () => {
+  try {
+    const response = await axios.get('http://localhost:8080/api/v1/customers')
+    realCustomers.value = response.data
+    console.log("Lấy data khách hàng thành công!", realCustomers.value)
+  } catch (error) {
+    console.error("Lỗi kết nối Backend lấy khách hàng:", error)
   }
-  updateClock()
-  const timer = setInterval(updateClock, 1000)
-  onUnmounted(() => clearInterval(timer))
-})
+}
 
+const switchTab = (t: string) => { 
+  activeTab.value = t
+  searchQuery.value = ''
+  
+  if (t === 'customers') {
+    fetchCustomers() // Bấm vào tab Khách hàng là tự động gọi API
+  }
+}
+
+// ==========================================
+// 3. DATABASE ẢO (CHO CÁC TAB KHÁC)
+// ==========================================
 interface Database {
   products: any[]; promotions: any[]; orders: any[]; customers: any[]; employees: any[]; settings: any[];
   [key: string]: any[];
@@ -302,20 +341,13 @@ interface Database {
 const db = reactive<Database>({
   products: [
     { id: 'SP001', name: 'iPhone 17 Pro Max', itemType: 'Điện thoại', color: 'Đen Titan', feature: '256GB', stock: 15, price: 34990000, status: 'Hoạt động' },
-    { id: 'SP002', name: 'Ốp lưng Magsafe Ultra', itemType: 'Phụ kiện', color: 'Trong suốt', feature: 'Chống ố', stock: 99, price: 289000, status: 'Hoạt động' },
-    { id: 'SP003', name: 'Củ sạc 20W Fast Charge', itemType: 'Phụ kiện', color: 'Trắng', feature: 'Sạc nhanh', stock: 200, price: 450000, status: 'Hoạt động' },
-    { id: 'SP004', name: 'Kính cường lực KingKong', itemType: 'Phụ kiện', color: 'Trong suốt', feature: 'Chống nhìn trộm', stock: 100, price: 150000, status: 'Hoạt động' },
-    { id: 'SP005', name: 'Galaxy S24 Ultra AI', itemType: 'Điện thoại', color: 'Xám Titan', feature: '512GB', stock: 8, price: 31990000, status: 'Hoạt động' }
+    { id: 'SP002', name: 'Ốp lưng Magsafe Ultra', itemType: 'Phụ kiện', color: 'Trong suốt', feature: 'Chống ố', stock: 99, price: 289000, status: 'Hoạt động' }
   ],
   promotions: [
-    { id: 'GIAM10', name: 'Sale Toàn sàn', discount: 10, maxAmount: 500000, applyTo: 'Tất cả đơn hàng', usageLimit: 50, status: 'Hoạt động' },
-    { id: 'PHUKIEN50', name: 'Xả Phụ Kiện', discount: 50, maxAmount: 200000, applyTo: 'Chỉ Phụ kiện', usageLimit: 10, status: 'Hoạt động' },
-    { id: 'DTVIP', name: 'Trợ giá ĐT', discount: 5, maxAmount: 2000000, applyTo: 'Chỉ Điện thoại', usageLimit: 5, status: 'Hoạt động' }
+    { id: 'GIAM10', name: 'Sale Toàn sàn', discount: 10, maxAmount: 500000, applyTo: 'Tất cả đơn hàng', usageLimit: 50, status: 'Hoạt động' }
   ],
   orders: [], 
-  customers: [
-    { id: 'CUS01', name: 'Nguyễn Văn Khách', phone: '0901234567', totalSpent: 12000000, status: 'Hoạt động' }
-  ], 
+  customers: [], 
   employees: [
     { id: 'NV01', name: 'Nguyễn Trung Hiếu', role: 'Admin', status: 'Hoạt động' }
   ], 
@@ -324,9 +356,149 @@ const db = reactive<Database>({
   ]
 })
 
-const posSearch = ref('')
-const cart = ref<any[]>([]) 
+// ==========================================
+// 4. BẢNG TỔNG HỢP & TÌM KIẾM
+// ==========================================
+const filteredData = computed(() => {
+  let data = activeTab.value === 'customers' ? realCustomers.value : (db[activeTab.value] || [])
+  
+  if (!searchQuery.value) return data
+  const lowerQuery = searchQuery.value.toLowerCase()
+  return data.filter(item => Object.values(item).some(val => String(val).toLowerCase().includes(lowerQuery)))
+})
 
+// ==========================================
+// 5. CẤU HÌNH SCHEMA (CỘT BẢNG VÀ FORM)
+// ==========================================
+// SỬA Ở ĐÂY: Thêm các thuộc tính cờ vào Interface
+interface SchemaCol { 
+  key: string; 
+  label: string; 
+  type?: string; 
+  options?: string[];
+  hideInFormAdd?: boolean;     // Cờ giấu khi Thêm Mới
+  hideInFormEdit?: boolean;    // Cờ giấu khi Chỉnh sửa
+  readonlyInEdit?: boolean;    // Cờ chỉ đọc khi Chỉnh sửa
+}
+
+const schemas: Record<string, SchemaCol[]> = {
+  products: [
+    { key: 'id', label: 'SKU' }, { key: 'name', label: 'Tên Sản phẩm' }, 
+    { key: 'itemType', label: 'Loại', options: ['Điện thoại', 'Phụ kiện'] }, 
+    { key: 'color', label: 'Màu' }, { key: 'stock', label: 'Tồn', type: 'number' },
+    { key: 'price', label: 'Đơn Giá', type: 'money' }, { key: 'status', label: 'Trạng thái', type: 'status' }
+  ],
+  promotions: [
+    { key: 'id', label: 'Mã Voucher' }, { key: 'name', label: 'Tên CT' },
+    { key: 'discount', label: 'Giảm (%)', type: 'percent' }, { key: 'maxAmount', label: 'Giảm tối đa', type: 'money' },
+    { key: 'applyTo', label: 'Phạm vi', options: ['Tất cả đơn hàng', 'Chỉ Điện thoại', 'Chỉ Phụ kiện'] },
+    { key: 'usageLimit', label: 'Lượt còn', type: 'number' }, { key: 'status', label: 'Trạng thái', type: 'status' }
+  ],
+  orders: [
+    { key: 'id', label: 'Mã Đơn' }, { key: 'createdAt', label: 'Thời gian', type: 'datetime' },
+    { key: 'customer', label: 'Khách hàng' }, { key: 'total', label: 'Tổng tiền', type: 'money' },
+    { key: 'status', label: 'Trạng thái', type: 'status' }
+  ],
+  // SỬA Ở ĐÂY: Cấu hình chuẩn cho Khách hàng
+  customers: [
+    { key: 'id', label: 'Mã KH', hideInFormAdd: true, readonlyInEdit: true }, 
+    { key: 'name', label: 'Khách hàng' },
+    { key: 'phone', label: 'SĐT' }, 
+    { key: 'email', label: 'Email' },
+    { key: 'totalSpent', label: 'Đã mua (VNĐ)', type: 'money', hideInFormAdd: true, hideInFormEdit: true }, 
+    { key: 'status', label: 'Trạng thái', type: 'status', options: ['Hoạt động', 'Bị khóa'] }
+  ],
+  employees: [
+    { key: 'id', label: 'Mã NV' }, { key: 'name', label: 'Tên nhân viên' },
+    { key: 'role', label: 'Vai trò', options: ['Admin', 'Nhân viên Sale', 'Kho'] }, { key: 'status', label: 'Trạng thái', type: 'status' }
+  ],
+  settings: [
+    { key: 'id', label: 'Mã' }, { key: 'name', label: 'Tên cấu hình' }, { key: 'value', label: 'Giá trị' }, { key: 'status', label: 'Trạng thái', type: 'status' }
+  ]
+}
+const currentSchema = computed(() => schemas[activeTab.value] || [{ key: 'id', label: 'ID' }, { key: 'name', label: 'Tên' }])
+
+// ==========================================
+// 6. CÁC THAO TÁC CRUD (THÊM / SỬA / XÓA)
+// ==========================================
+const openModal = (mode: 'add' | 'edit', item: any = null) => {
+  modalMode.value = mode
+  if (mode === 'edit' && item) {
+    formData.value = { ...item }
+  } else {
+    formData.value = {}
+    currentSchema.value.forEach(col => {
+      if (col.type === 'number' || col.type === 'money' || col.type === 'percent') formData.value[col.key] = 0
+      else if (col.options) formData.value[col.key] = col.options[0] 
+      else formData.value[col.key] = ''
+    })
+    if(activeTab.value !== 'promotions' && activeTab.value !== 'customers') {
+       formData.value.id = `${activeTab.value.charAt(0).toUpperCase()}${Date.now().toString().slice(-4)}`
+    }
+    formData.value.status = 'Hoạt động'
+
+    if (currentSchema.value.some(col => col.type === 'datetime')) {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      const localISOTime = (new Date(now.getTime() - offset)).toISOString().slice(0, 16);
+      const dateField = currentSchema.value.find(col => col.type === 'datetime')?.key;
+      if (dateField) formData.value[dateField] = localISOTime;
+    }
+  }
+  showModal.value = true
+}
+
+const closeModal = () => { showModal.value = false }
+
+const saveData = async () => {
+  if (activeTab.value === 'customers') {
+    try {
+      if (modalMode.value === 'add') {
+        await axios.post('http://localhost:8080/api/v1/customers', formData.value)
+        alert('✅ Thêm khách hàng thành công!')
+      } else {
+        await axios.put(`http://localhost:8080/api/v1/customers/${formData.value.id}`, formData.value)
+        alert('✅ Cập nhật khách hàng thành công!')
+      }
+      closeModal()
+      fetchCustomers() // Load lại bảng
+      
+    } catch (error: any) {
+      // 👇 SỬA ĐOẠN NÀY: Bắt data lỗi từ Backend gửi lên
+      const errorMsg = error.response?.data || 'Có lỗi xảy ra từ máy chủ!';
+      alert('❌ Lưu thất bại: ' + errorMsg);
+    }
+  } else {
+    const list = db[activeTab.value as keyof typeof db] as any[]
+    if (modalMode.value === 'add') list.push({ ...formData.value })
+    else {
+      const idx = list.findIndex(i => i.id === formData.value.id)
+      if (idx !== -1) list[idx] = { ...formData.value }
+    }
+    closeModal()
+  }
+}
+
+const deleteItem = async (id: string) => {
+  if (confirm('Bạn có chắc chắn muốn xóa dữ liệu này?')) {
+    if (activeTab.value === 'customers') {
+      try {
+        await axios.delete(`http://localhost:8080/api/v1/customers/${id}`)
+        alert('Xóa khách hàng thành công!')
+        fetchCustomers()
+      } catch (error) {
+        alert('Lỗi xóa Backend: ' + error)
+      }
+    } else {
+      const key = activeTab.value as keyof typeof db
+      db[key] = (db[key] as any[]).filter((i:any) => i.id !== id) as any
+    }
+  }
+}
+
+// ==========================================
+// 7. TIỆN ÍCH, POS & GIAO DIỆN CHUNG
+// ==========================================
 const getAvailableStock = (product: any) => {
   const cartItem = cart.value.find(i => i.id === product.id)
   return product.stock - (cartItem ? cartItem.qty : 0)
@@ -351,10 +523,12 @@ const increaseQty = (index: number) => {
   const p = db.products.find(prod => prod.id === item.id)
   if (p && getAvailableStock(p) > 0) item.qty++
 }
+
 const decreaseQty = (index: number) => {
   if(cart.value[index].qty > 1) cart.value[index].qty--
   else cart.value.splice(index, 1)
 }
+
 const removeFromCart = (index: number) => cart.value.splice(index, 1)
 
 const getValidVouchersForItem = (item: any, currentIndex: number) => {
@@ -417,14 +591,12 @@ const formatVNTime = (isoString: string) => {
   return `${pad(date.getHours())}:${pad(date.getMinutes())} ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
 
-const switchTab = (t: string) => { activeTab.value = t; searchQuery.value = '' }
-
 const menuItems = [
   { id: 'orders', name: 'Hóa đơn', icon: 'bi-receipt' },
   { id: 'products', name: 'Sản phẩm', icon: 'bi-box-seam' },
   { id: 'promotions', name: 'Khuyến mãi', icon: 'bi-ticket-perforated' },
   { id: 'customers', name: 'Khách hàng', icon: 'bi-people' },
-  { id: 'employees', name: 'Nhân viên', icon: 'bi-person-badge' }, // Đã đổi thành Nhân viên
+  { id: 'employees', name: 'Nhân viên', icon: 'bi-person-badge' },
   { id: 'settings', name: 'Cài đặt', icon: 'bi-gear' },
 ]
 
@@ -441,95 +613,20 @@ const dashboardStats = [
   { title: 'Sản phẩm', value: '32', icon: 'bi-box-seam' }
 ]
 
-interface SchemaCol { key: string, label: string, type?: string, options?: string[] }
-const schemas: Record<string, SchemaCol[]> = {
-  products: [
-    { key: 'id', label: 'SKU' }, { key: 'name', label: 'Tên Sản phẩm' }, 
-    { key: 'itemType', label: 'Loại', options: ['Điện thoại', 'Phụ kiện'] }, 
-    { key: 'color', label: 'Màu' }, { key: 'stock', label: 'Tồn', type: 'number' },
-    { key: 'price', label: 'Đơn Giá', type: 'money' }, { key: 'status', label: 'Trạng thái', type: 'status' }
-  ],
-  promotions: [
-    { key: 'id', label: 'Mã Voucher' }, { key: 'name', label: 'Tên CT' },
-    { key: 'discount', label: 'Giảm (%)', type: 'percent' }, { key: 'maxAmount', label: 'Giảm tối đa', type: 'money' },
-    { key: 'applyTo', label: 'Phạm vi', options: ['Tất cả đơn hàng', 'Chỉ Điện thoại', 'Chỉ Phụ kiện'] },
-    { key: 'usageLimit', label: 'Lượt còn', type: 'number' }, { key: 'status', label: 'Trạng thái', type: 'status' }
-  ],
-  orders: [
-    { key: 'id', label: 'Mã Đơn' }, { key: 'createdAt', label: 'Thời gian', type: 'datetime' },
-    { key: 'customer', label: 'Khách hàng' }, { key: 'total', label: 'Tổng tiền', type: 'money' },
-    { key: 'status', label: 'Trạng thái', type: 'status' }
-  ],
-  customers: [
-    { key: 'id', label: 'Mã KH' }, { key: 'name', label: 'Khách hàng' },
-    { key: 'phone', label: 'SĐT' }, { key: 'totalSpent', label: 'Đã mua (VNĐ)', type: 'money' }, { key: 'status', label: 'Trạng thái', type: 'status' }
-  ],
-  employees: [
-    { key: 'id', label: 'Mã NV' }, { key: 'name', label: 'Tên nhân viên' },
-    { key: 'role', label: 'Vai trò', options: ['Admin', 'Nhân viên Sale', 'Kho'] }, { key: 'status', label: 'Trạng thái', type: 'status' }
-  ],
-  settings: [
-    { key: 'id', label: 'Mã' }, { key: 'name', label: 'Tên cấu hình' }, { key: 'value', label: 'Giá trị' }, { key: 'status', label: 'Trạng thái', type: 'status' }
-  ]
-}
-const currentSchema = computed(() => schemas[activeTab.value] || [{ key: 'id', label: 'ID' }, { key: 'name', label: 'Tên' }])
-
-const filteredData = computed(() => {
-  const data = db[activeTab.value] || []
-  if (!searchQuery.value) return data
-  const lowerQuery = searchQuery.value.toLowerCase()
-  return data.filter(item => Object.values(item).some(val => String(val).toLowerCase().includes(lowerQuery)))
+onMounted(() => {
+  const updateClock = () => {
+    const now = new Date()
+    const p = (n: number) => n.toString().padStart(2, '0')
+    currentTime.value = `${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())} - ${p(now.getDate())}/${p(now.getMonth()+1)}/${now.getFullYear()}`
+  }
+  updateClock()
+  const timer = setInterval(updateClock, 1000)
+  onUnmounted(() => clearInterval(timer))
 })
-
-const showModal = ref(false)
-const modalMode = ref<'add' | 'edit'>('add')
-const formData = ref<Record<string, any>>({})
-
-const openModal = (mode: 'add' | 'edit', item: any = null) => {
-  modalMode.value = mode
-  if (mode === 'edit' && item) {
-    formData.value = { ...item }
-  } else {
-    formData.value = {}
-    currentSchema.value.forEach(col => {
-      if (col.type === 'number' || col.type === 'money' || col.type === 'percent') formData.value[col.key] = 0
-      else if (col.options) formData.value[col.key] = col.options[0] 
-      else formData.value[col.key] = ''
-    })
-    if(activeTab.value !== 'promotions') formData.value.id = `${activeTab.value.charAt(0).toUpperCase()}${Date.now().toString().slice(-4)}`
-    formData.value.status = 'Hoạt động'
-
-    if (currentSchema.value.some(col => col.type === 'datetime')) {
-      const now = new Date();
-      const offset = now.getTimezoneOffset() * 60000;
-      const localISOTime = (new Date(now.getTime() - offset)).toISOString().slice(0, 16);
-      const dateField = currentSchema.value.find(col => col.type === 'datetime')?.key;
-      if (dateField) formData.value[dateField] = localISOTime;
-    }
-  }
-  showModal.value = true
-}
-
-const closeModal = () => { showModal.value = false }
-const saveData = () => {
-  const list = db[activeTab.value as keyof typeof db] as any[]
-  if (modalMode.value === 'add') list.push({ ...formData.value })
-  else {
-    const idx = list.findIndex(i => i.id === formData.value.id)
-    if (idx !== -1) list[idx] = { ...formData.value }
-  }
-  closeModal()
-}
-const deleteItem = (id: string) => {
-  if (confirm('Bạn có chắc chắn muốn xóa dữ liệu này?')) {
-    const key = activeTab.value as keyof typeof db
-    db[key] = (db[key] as any[]).filter((i:any) => i.id !== id) as any
-  }
-}
 </script>
 
 <style scoped>
-/* === DESIGN SYSTEM: PEEL (MINIMALIST MONOCHROME) === */
+/* (Giữ nguyên toàn bộ file Style CSS của bạn không sửa 1 chữ nào) */
 .text-slate-400 { color: #94a3b8 !important; }
 .text-slate-500 { color: #64748b !important; }
 .text-slate-600 { color: #475569 !important; }
@@ -541,7 +638,6 @@ const deleteItem = (id: string) => {
 .border-slate-100 { border-color: #f1f5f9 !important; }
 .border-slate-200 { border-color: #e2e8f0 !important; }
 
-/* Theme Colors: Dark (Black/White Peel Aesthetic) */
 .text-dark-peel { color: #111111 !important; }
 .bg-dark-peel { background-color: #111111 !important; }
 .btn-dark-peel { background-color: #111111; color: white; border: 1px solid #111111; }
@@ -555,7 +651,6 @@ const deleteItem = (id: string) => {
 .tracking-tight { letter-spacing: -0.025em; }
 .tracking-wider { letter-spacing: 0.05em; }
 
-/* Navigation */
 .top-nav-glass {
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
@@ -567,7 +662,6 @@ const deleteItem = (id: string) => {
 .nav-pill.active { background-color: #111111 !important; color: #ffffff !important; }
 .hover-text-dark:hover { color: #1e293b !important; }
 
-/* Utilities & Animations */
 .cursor-pointer { cursor: pointer; }
 .transition-all { transition: all 0.2s ease-in-out; }
 .hover-lift { transition: transform 0.2s, box-shadow 0.2s; }
@@ -576,14 +670,12 @@ const deleteItem = (id: string) => {
 .hover-bg-white:hover { background-color: #ffffff !important; }
 .hover-bg-slate:hover { background-color: #f8fafc !important; }
 
-/* Focus Rings in Monochrome */
 .focus-ring-peel:focus-within, .focus-ring-peel:focus { 
   border-color: #111111 !important; 
   box-shadow: 0 0 0 1px #111111 !important; 
   background-color: #ffffff !important;
 }
 
-/* POS Cards & Cart */
 .product-card { border: 1px solid transparent; }
 .product-card:hover { border-color: #cbd5e1; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05) !important; }
 .cart-item-card { border: 1px solid transparent; }
@@ -596,16 +688,13 @@ const deleteItem = (id: string) => {
 .btn-white { background-color: #ffffff; border-color: #e2e8f0; color: #475569; }
 .btn-white:hover { background-color: #f8fafc; }
 
-/* Table Clean */
 .modern-table th { border-top: none; }
 .modern-table td { border-bottom: none; }
 
-/* Scrollbar */
 .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 
-/* Modals & Transitions */
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(15, 23, 42, 0.4); z-index: 1050; backdrop-filter: blur(2px); }
 .modal-content-custom { width: 100%; max-width: 480px; max-height: 90vh; }
 
@@ -616,7 +705,6 @@ const deleteItem = (id: string) => {
 .fade-scale-enter-active, .fade-scale-leave-active { transition: opacity 0.2s, transform 0.2s; }
 .fade-scale-enter-from, .fade-scale-leave-to { opacity: 0; transform: scale(0.95); }
 
-/* List transition for cart items */
 .list-enter-active, .list-leave-active { transition: all 0.3s ease; }
 .list-enter-from, .list-leave-to { opacity: 0; transform: translateX(30px); }
 </style>
