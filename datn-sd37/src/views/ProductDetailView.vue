@@ -21,7 +21,9 @@
       </div>
 
       <hr class="my-5 opacity-25">
-      <ReviewSection />
+      
+      <ReviewSection :productId="productId" :userId="currentUserId" />
+      
     </div>
 
     <div v-else class="text-center py-5 my-5">
@@ -37,10 +39,10 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
-// Nhập dữ liệu từ kho chung src/data/db.ts (Đúng chuẩn src.docx)
+// Nhập dữ liệu từ kho chung src/data/db.ts
 import { productsDB, type Product } from '../data/db'
 
-// Lấy 3 linh kiện của Người số 3 từ src/components/product/ (Đúng chuẩn src.docx)
+// Lấy linh kiện
 import ImageGallery from '../components/product/ImageGallery.vue'
 import ProductInfo from '../components/product/ProductInfo.vue'
 import ReviewSection from '../components/product/ReviewSection.vue'
@@ -49,6 +51,10 @@ const route = useRoute()
 
 // 1. Tự động lấy ID từ URL (VD: /product/101 thì ID = 101)
 const productId = Number(route.params.id)
+
+// BỔ SUNG: 1.1 Tạm thời fix cứng ID của người dùng đang đăng nhập là 1 
+// (Sau này ông bảo M5 - Security - cung cấp biến lưu User ID đang login vào đây)
+const currentUserId = 1 
 
 // 2. Lục trong Data xem có sản phẩm nào khớp ID không
 const product = computed(() => productsDB.find(p => p.id === productId) as unknown as Product)

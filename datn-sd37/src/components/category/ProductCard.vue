@@ -1,59 +1,148 @@
 <template>
-  <div class="product-card position-relative">
-    <div class="image-wrapper bg-light rounded-2 overflow-hidden position-relative mb-3" style="aspect-ratio: 1/1; background-color: #e8e8e8 !important;">
-      <router-link :to="'/product/' + product.id" class="d-block w-100 h-100 text-decoration-none">
-        <img :src="product.image" class="img-fluid w-100 h-100 object-fit-contain p-4 main-img mix-blend-multiply" alt="Product">
-        <img :src="(product.gallery && product.gallery.length > 0) ? product.gallery[0] : product.image" 
-             class="img-fluid w-100 h-100 object-fit-contain p-4 hover-img position-absolute top-0 start-0 mix-blend-multiply" alt="Product Hover">
-      </router-link>
+  <div class="product-card mb-4">
+    
+    <div class="image-container position-relative bg-light rounded-3 mb-3" @click="goToDetail">
       
-      <button class="btn shadow-sm fw-bold rounded-pill add-to-cart-btn position-absolute start-50 translate-middle-x" 
-              data-bs-toggle="offcanvas" data-bs-target="#globalCartSidebar" 
-              @click="$emit('add-to-cart', product)">
-        Thêm Vào Giỏ
-      </button>
+      <img 
+        :src="product.image || 'https://via.placeholder.com/400?text=No+Image'" 
+        :alt="product.name" 
+        class="w-100 h-100 object-fit-cover" 
+      />
+      
+      <div class="search-icon-btn shadow-sm">
+        <i class="bi bi-search fw-bold"></i>
+      </div>
 
-      <button class="btn btn-white bg-white shadow-sm rounded-circle d-flex justify-content-center align-items-center quick-view-btn position-absolute top-0 end-0 m-3" 
-              style="width: 40px; height: 40px;" data-bs-toggle="offcanvas" data-bs-target="#quickViewSidebar" 
-              @click="$emit('quick-view', product)">
-        <i class="bi bi-search text-dark"></i>
-      </button>
+      <div class="add-to-cart-wrapper">
+        <button class="btn btn-choose-options w-100 rounded-3 fw-medium shadow-sm py-2" @click.stop="addToCart">
+          Choose Options
+        </button>
+      </div>
     </div>
 
-    <div class="product-info text-start">
-      <div class="text-secondary small mb-1" style="font-size: 0.8rem;">{{ product.type }}</div>
-      <router-link :to="'/product/' + product.id" class="text-decoration-none text-dark">
-        <h6 class="fw-medium mb-2 product-title lh-base" style="font-size: 0.9rem;">{{ product.name }}</h6>
-      </router-link>
-      <div class="price-wrap fw-bold" style="font-size: 0.9rem;">
-        <span style="color: #d12a2f;" class="me-2">${{ product.price.toFixed(2) }}</span>
-        <span class="text-decoration-line-through text-muted fw-normal" v-if="product.oldPrice">${{ product.oldPrice.toFixed(2) }}</span>
+    <div class="product-info">
+      <p class="text-muted small mb-1">{{ product.type || product.category || 'Điện thoại' }}</p>
+      
+      <h3 class="h6 fw-bold text-dark mb-2" style="height: 40px; overflow: hidden;">
+        <router-link :to="`/product/${product.id}`" class="text-decoration-none text-dark">
+          {{ product.name }}
+        </router-link>
+      </h3>
+      
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="text-danger fw-bold">${{ formatPrice(product.price) }}</span>
+        <span v-if="product.originalPrice" class="text-muted text-decoration-line-through small">
+          ${{ formatPrice(product.originalPrice) }}
+        </span>
+      </div>
+
+      <div class="d-flex gap-1 align-items-center" v-if="product.colors && product.colors.length">
+        <div v-for="(color, index) in product.colors.slice(0, 5)" :key="index"
+             class="rounded-circle border border-secondary border-opacity-25 shadow-sm"
+             :style="{ width: '16px', height: '16px', backgroundColor: getCssColor(color) }">
+        </div>
+        <span v-if="product.colors.length > 5" class="small text-muted" style="font-size: 11px;">
+          +{{ product.colors.length - 5 }}
+        </span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-// ĐÃ FIX: Dùng đường dẫn tương đối trỏ chính xác vào file db
-import { type Product } from '../../data/db'
-defineProps<{ product: Product }>()
-defineEmits(['add-to-cart', 'quick-view'])
+import { useRouter } from 'vue-router'
+
+const props = defineProps({
+  product: {
+    type: Object,
+    required: true
+  }
+})
+
+const router = useRouter()
+
+// Hàm chuyển hướng khi bấm vào ảnh (thay thế cho thẻ a/router-link)
+const goToDetail = () => {
+  router.push(`/product/${props.product.id}`)
+}
+
+const formatPrice = (price: any) => {
+  const num = Number(price);
+  return isNaN(num) ? '0.00' : num.toFixed(2);
+}
+
+const getCssColor = (colorName: string) => {
+  const colorMap: Record<string, string> = {
+    'Đen': '#222222', 'Trắng': '#f8f9fa', 
+    'Titan Tự Nhiên': '#b0b3b8', 'Xám Titan': '#5a5a5c',
+    'Trong suốt': '#e9ecef'
+  };
+  return colorMap[colorName] || '#cccccc';
+}
+
+const addToCart = () => {
+  alert(`Đã thêm ${props.product.name} vào giỏ!`);
+}
 </script>
 
 <style scoped>
-.product-card { cursor: pointer; font-family: 'Inter', sans-serif;}
-.mix-blend-multiply { mix-blend-mode: multiply; }
-/* --- FIX ẢNH CHỒNG ĐÈ --- */
-.product-card .main-img { opacity: 1; transition: opacity 0.3s ease; }
-.product-card:hover .main-img { opacity: 0; }
-.product-card .hover-img { opacity: 0; transition: opacity 0.3s ease; }
-.product-card:hover .hover-img { opacity: 1; }
-/* ------------------------ */
-.product-card .add-to-cart-btn { opacity: 0; bottom: 10px; width: 85%; padding: 12px 0; transition: all 0.3s ease; z-index: 2; font-size: 0.9rem; background-color: #ffffff; color: #000000; border: none; }
-.product-card:hover .add-to-cart-btn { opacity: 1; bottom: 20px; }
-.product-card .add-to-cart-btn:hover { background-color: #000000 !important; color: #ffffff !important; }
-.product-card:hover .product-title { text-decoration: underline; text-underline-offset: 3px; }
-.quick-view-btn { opacity: 0; transform: scale(0.9); transition: all 0.2s ease; z-index: 3; }
-.product-card:hover .quick-view-btn { opacity: 1; transform: scale(1); }
-.quick-view-btn:hover { transform: scale(1.1) !important; }
+/* KHUNG ẢNH */
+.image-container {
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* NÚT KÍNH LÚP: Mặc định mờ và thu nhỏ lại */
+.search-icon-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 38px;
+  height: 38px;
+  background-color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #000;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all 0.25s ease-in-out;
+  z-index: 5;
+}
+
+/* NÚT THÊM VÀO GIỎ: Mặc định mờ và tụt xuống dưới */
+.add-to-cart-wrapper {
+  position: absolute;
+  bottom: 16px;
+  left: 0;
+  width: 100%;
+  padding: 0 16px;
+  opacity: 0;
+  transform: translateY(15px);
+  transition: all 0.25s ease-in-out;
+  z-index: 5;
+}
+
+.btn-choose-options {
+  background-color: white;
+  color: black;
+  border: none;
+  font-size: 14px;
+}
+.btn-choose-options:hover {
+  background-color: #f1f1f1;
+}
+
+/* HIỆU ỨNG HIỂN THỊ KHI DI CHUỘT VÀO KHUNG ẢNH */
+.image-container:hover .search-icon-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.image-container:hover .add-to-cart-wrapper {
+  opacity: 1;
+  transform: translateY(0);
+}
 </style>

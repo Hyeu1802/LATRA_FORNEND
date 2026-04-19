@@ -337,9 +337,24 @@
         </ul>
       </div>
 
-      <div class="d-flex align-items-center gap-4 header-icons order-4">
-        <a href="#" class="text-dark fs-5"><i class="bi bi-search"></i></a>
-        <a href="#" class="text-dark fs-5"><i class="bi bi-person"></i></a>
+      <div class="d-flex align-items-center gap-3 header-icons order-4">
+        <div class="position-relative d-none d-md-block">
+          <input 
+            type="text" 
+            v-model="searchKeyword" 
+            @keyup.enter="handleSearch" 
+            class="form-control border-0 bg-light rounded-pill pe-5" 
+            placeholder="Tìm kiếm..." 
+            style="width: 220px; font-size: 14px; padding: 8px 16px;"
+          />
+          <i 
+            class="bi bi-search position-absolute top-50 translate-middle-y end-0 me-3 text-muted" 
+            style="cursor: pointer;"
+            @click="handleSearch"
+          ></i>
+        </div>
+
+        <a href="#" class="text-dark fs-5 ms-2"><i class="bi bi-person"></i></a>
         <a href="#" class="text-dark fs-5"><i class="bi bi-cart3"></i></a>
       </div>
     </div>
@@ -348,10 +363,27 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router'; // [MỚI] Import useRouter
+import { useRouter } from 'vue-router';
 
-const router = useRouter(); // [MỚI] Khởi tạo router
+const router = useRouter(); 
 const activeMenu = ref<string | null>(null);
+
+// [MỚI] Biến hứng từ khóa tìm kiếm
+const searchKeyword = ref('');
+
+// [MỚI] Hàm xử lý khi ấn Enter hoặc bấm nút Kính Lúp
+const handleSearch = () => {
+  if (searchKeyword.value.trim() !== '') {
+    // Đóng các menu đang mở
+    activeMenu.value = null;
+    
+    // Đẩy sang trang /shop-all và truyền từ khóa tìm kiếm lên thanh URL (?q=...)
+    router.push({ path: '/shop-all', query: { q: searchKeyword.value } });
+    
+    // Xóa chữ trong ô nhập cho gọn (ông có thể xóa dòng này nếu muốn giữ lại chữ)
+    searchKeyword.value = '';
+  }
+};
 
 const applePhones = [
   'iPhone 17 Pro Max', 'iPhone 17 Pro', 'iPhone 17', 'iPhone 17 Air',
@@ -389,21 +421,12 @@ const toggleMenu = (menuName: string) => {
 
 const closeMenu = () => { activeMenu.value = null; };
 
-// [MỚI] Sửa hàm selectPhone để dùng Vue Router thay vì emit
 const selectPhone = (name: string) => {
   activeMenu.value = null; 
-  
-  // Biến tên điện thoại thành slug (VD: "iPhone 17 Pro Max" -> "iphone-17-pro-max")
   const slug = name.toLowerCase().replace(/\s+/g, '-');
-  
-  // Push qua Router (yêu cầu cấu hình route có name là 'Category')
   router.push({ name: 'Category', params: { slug: slug } });
-  
-  // Nếu bạn chưa cấu hình name route, bạn có thể dùng thẳng path:
-  // router.push(`/category/${slug}`);
 };
 
-// [MỚI] Sửa hàm goHome để chuyển về trang chủ bằng Router
 const goHome = () => {
   activeMenu.value = null;
   router.push('/');

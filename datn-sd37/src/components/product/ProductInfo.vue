@@ -29,7 +29,7 @@
       <button class="btn btn-dark flex-grow-1 rounded-pill fw-bold fs-5 shadow-lg add-to-cart-btn py-3" 
               @click="$emit('add-to-cart', { product, quantity })"
               data-bs-toggle="offcanvas" data-bs-target="#globalCartSidebar">
-        Thêm Vào Giỏ - ${(product.price * quantity).toFixed(2)}
+        Thêm Vào Giỏ - ${{ (product.price * quantity).toFixed(2) }}
       </button>
     </div>
 
