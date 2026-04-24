@@ -17,11 +17,12 @@
 // export default router;
 
 import { createRouter, createWebHistory } from 'vue-router'
-
+import CheckoutView from '../views/CheckoutView.vue' 
 // Import các trang (Views)
 import HomeView from '../views/HomeView.vue'
 import CategoryView from '../views/CategoryView.vue'
 import ProductDetailView from '../views/ProductDetailView.vue'
+
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -38,15 +39,29 @@ const router = createRouter({
       component: ProductDetailView
     },
     {
-      // Đường dẫn linh hoạt cho các trang Danh mục (shop-all, iphone-protectors,...)
-      path: '/:categorySlug',
-      name: 'category',
-      component: CategoryView
+  path: '/checkout',
+  name: 'checkout',
+  component: () => import('../views/CheckoutView.vue') // Đảm bảo đúng file này
+    } ,
+    {
+      path: '/checkout',
+      name: 'checkout',
+      component: CheckoutView 
     },
     {
       path: '/admin',
       name: 'AdminDashboard',
       component: () => import('../views/AdminView.vue')
+    },
+    {
+    path: '/success',
+    name: 'Success',
+    component: () => import('../views/SuccessView.vue')
+   },
+    {
+    path: '/cart',
+    name: 'Cart',
+    component: () => import('../views/CartView.vue')
     }
   ],
   // Tính năng UX cực kỳ quan trọng: Tự động cuộn lên đầu trang khi chuyển trang
